@@ -125,7 +125,12 @@ def main(argv=None) -> None:
     parser.add_argument("--http", action="store_true", help="serve Streamable HTTP instead of stdio")
     parser.add_argument("--host", default="127.0.0.1", help="HTTP bind address (default 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765, help="HTTP port (default 8765)")
+    parser.add_argument("--check", action="store_true",
+                        help="check the settings, Immich and Telegram, then exit (uploads and sends nothing)")
     args = parser.parse_args(argv)
+    if args.check:
+        from .check import check, report
+        raise SystemExit(report(check(config_from_env(), http=args.http)))
     logging.basicConfig(level=logging.WARNING, stream=sys.stderr)    # stdout is the stdio transport
     server = build_server(config_from_env())
     if not args.http:

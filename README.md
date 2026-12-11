@@ -107,111 +107,52 @@ Any other answer, or no answer, refuses the post.
 
 ## Use with Claude and ChatGPT (MCP server)
 
-Install the connector where your photos and the outbox live:
+Step-by-step guides:
 
-```sh
-pipx install "immich-ready-to-post[mcp,images] @ git+https://github.com/vedangv/immich_connect"
-```
+1. **[Set up the connector](docs/setup.md):** install it, make the Immich key and Telegram bot, and run
+   `ready-to-post-mcp --check`.
+2. **[Connect Claude](docs/claude.md):** Claude Desktop, Claude Code, or claude.ai.
+3. **[Connect ChatGPT](docs/chatgpt.md):** through Tailscale Funnel.
+4. **[Test it](docs/testing.md):** a checklist with a throwaway photo, before you rely on it.
 
-`images` adds Pillow, so `prepare_post` can rotate and resize. Without it, give it JPEGs that are already upright and
-no larger than `max_edge`.
-
-The server reads its settings from environment variables:
-
-| Variable | Setting |
-|---|---|
-| `IMMICH_URL`, `IMMICH_KEY_FILE` | `immich_url`, `immich_key_file` |
-| `READY_TO_POST_SOURCE`, `READY_TO_POST_OUTBOX`, `READY_TO_POST_STATE` | `source_dir`, `outbox_dir`, `state_dir` |
-| `TELEGRAM_BOT_TOKEN_FILE`, `TELEGRAM_CHAT_ID` | Bot delivery. With a token file set, `delivery` defaults to `telegram_bot`, otherwise `none`. |
-| `READY_TO_POST_DELIVERY`, `READY_TO_POST_ALBUM`, `READY_TO_POST_AS_DOCUMENT`, `READY_TO_POST_MAX_EDGE`, `READY_TO_POST_RESIZE_TO` | The settings of the same name |
-| `READY_TO_POST_HTTP_SECRET`, `READY_TO_POST_ALLOWED_HOSTS` | HTTP mode only, see below |
-
-An example is in [`contrib/ready-to-post.env.example`](contrib/ready-to-post.env.example).
+[Reach the connector with Tailscale](docs/tailscale.md) covers running it on a homelab, Serve and Funnel.
 
 ### How each app reaches it
 
-Claude Desktop and Claude Code run on your computer, so they start the server themselves (stdio) and nothing is
-opened to the internet. ChatGPT and claude.ai call connectors from their own cloud, so they need an HTTPS address they
-can reach. [Tailscale](https://tailscale.com) covers both cases.
+Claude Desktop and Claude Code run on your computer, so they start the connector themselves and nothing is opened to
+the internet. ChatGPT and claude.ai call connectors from their own servers, so they need an HTTPS address they can
+reach. [Tailscale](https://tailscale.com) covers both cases.
 
-| App | How it connects | Who can reach the server |
+| App | How it connects | Who can reach the connector |
 |---|---|---|
-| Claude Desktop | stdio, on your computer | Only your computer |
-| Claude Code | stdio, or HTTP over `tailscale serve` | Your computer, or your tailnet |
-| ChatGPT (developer mode) | HTTPS through `tailscale funnel` | Anyone with the full URL |
-| claude.ai custom connector | HTTPS through `tailscale funnel` | Anyone with the full URL |
+| Claude Desktop | Started by the app on your computer | Only your computer |
+| Claude Code | Started on your computer, or HTTP over `tailscale serve` | Your computer, or your tailnet |
+| ChatGPT | HTTPS through `tailscale funnel` | Anyone with the full URL |
+| claude.ai | HTTPS through `tailscale funnel` | Anyone with the full URL |
 
-Your Immich server is never exposed in any of these. Only the connector's MCP endpoint is.
+Your Immich server is never exposed in any of these. Only the connector's endpoint is.
 
-### Claude Desktop
+### Settings
 
-Run the connector on the computer that runs Claude Desktop, and let it reach Immich over your tailnet by its MagicDNS
-name. The source and outbox folders are on that computer. In Claude Desktop's settings (Developer, Edit Config), add:
+The MCP server reads environment variables, usually from `~/.config/ready-to-post/env`
+([example](contrib/ready-to-post.env.example)):
 
-```json
-{
-  "mcpServers": {
-    "ready-to-post": {
-      "command": "ready-to-post-mcp",
-      "env": {
-        "IMMICH_URL": "http://<immich-machine>.<your-tailnet>.ts.net:2283/api",
-        "IMMICH_KEY_FILE": "/Users/<you>/.config/ready-to-post/immich.key",
-        "READY_TO_POST_SOURCE": "/Users/<you>/Pictures/To post",
-        "READY_TO_POST_OUTBOX": "/Users/<you>/.local/share/ready-to-post/outbox",
-        "READY_TO_POST_STATE": "/Users/<you>/.local/share/ready-to-post/state",
-        "TELEGRAM_BOT_TOKEN_FILE": "/Users/<you>/.config/ready-to-post/telegram.token",
-        "TELEGRAM_CHAT_ID": "<your chat id>"
-      }
-    }
-  }
-}
-```
+| Variable | What it does |
+|---|---|
+| `IMMICH_URL`, `IMMICH_KEY_FILE` | Your Immich API address (ending in `/api`) and the path of the key file |
+| `READY_TO_POST_SOURCE` | The folder photos are read from. Without it, `list_post_images` and `prepare_post` are off |
+| `READY_TO_POST_OUTBOX`, `READY_TO_POST_STATE` | Where packages are written, and where the connector remembers what it sent |
+| `TELEGRAM_BOT_TOKEN_FILE`, `TELEGRAM_CHAT_ID` | Telegram delivery. With a token file set, `delivery` defaults to `telegram_bot`, otherwise `none` |
+| `READY_TO_POST_DELIVERY`, `READY_TO_POST_ALBUM`, `READY_TO_POST_AS_DOCUMENT`, `READY_TO_POST_MAX_EDGE`, `READY_TO_POST_RESIZE_TO` | Same as the Hermes settings of the same name |
+| `READY_TO_POST_HTTP_SECRET`, `READY_TO_POST_ALLOWED_HOSTS` | HTTP mode only: the secret in the URL, and your machine's `.ts.net` name |
 
-Use the full path to `ready-to-post-mcp` if Claude Desktop cannot find it (`which ready-to-post-mcp`). Traffic to
-Immich goes through Tailscale's encrypted tunnel, so plain `http://` to the tailnet name is fine.
-
-### Claude Code
+Commands:
 
 ```sh
-claude mcp add ready-to-post \
-  -e IMMICH_URL=http://<immich-machine>.<your-tailnet>.ts.net:2283/api \
-  -e IMMICH_KEY_FILE=$HOME/.config/ready-to-post/immich.key \
-  -e READY_TO_POST_SOURCE="$HOME/Pictures/To post" \
-  -e READY_TO_POST_OUTBOX=$HOME/.local/share/ready-to-post/outbox \
-  -e READY_TO_POST_STATE=$HOME/.local/share/ready-to-post/state \
-  -- ready-to-post-mcp
+ready-to-post-mcp                     # for Claude Desktop and Claude Code (stdio)
+ready-to-post-mcp --http              # HTTP on 127.0.0.1:8765, at /mcp/<secret>
+ready-to-post-mcp --check [--http]    # check the setup; uploads and sends nothing
 ```
-
-To use one server on your homelab from several computers instead, run it in HTTP mode there (below), share it inside
-your tailnet only with `sudo tailscale serve --bg --https=443 http://127.0.0.1:8765`, and add it with
-`claude mcp add --transport http ready-to-post https://<machine>.<your-tailnet>.ts.net/mcp/<secret>`.
-
-### ChatGPT and claude.ai (HTTP mode behind Tailscale Funnel)
-
-Run this on the homelab machine that can reach Immich and holds the photos you want to post. ChatGPT and claude.ai
-can only use images that are already in `READY_TO_POST_SOURCE` on that machine.
-
-1. **Make a secret.** ChatGPT connectors support only OAuth or no authentication, so the endpoint's path carries a
-   long random secret instead: `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'`.
-2. **Write the environment file** from [`contrib/ready-to-post.env.example`](contrib/ready-to-post.env.example), with
-   `READY_TO_POST_HTTP_SECRET` set to that secret and `READY_TO_POST_ALLOWED_HOSTS` set to your machine's
-   `<machine>.<your-tailnet>.ts.net`. Make it mode 600.
-3. **Run the server** on localhost only, for example with the systemd unit in
-   [`contrib/ready-to-post-mcp.service`](contrib/ready-to-post-mcp.service), which runs
-   `ready-to-post-mcp --http --port 8765`. It listens on 127.0.0.1 and never logs request paths.
-4. **Turn on Funnel.** In the Tailscale admin console, enable MagicDNS and HTTPS certificates, and allow Funnel for
-   this machine in your tailnet policy (the `funnel` node attribute). Then:
-
-   ```sh
-   sudo tailscale funnel --bg --https=443 http://127.0.0.1:8765
-   ```
-
-   Your endpoint is `https://<machine>.<your-tailnet>.ts.net/mcp/<secret>`. Funnel only works on ports 443, 8443 and
-   10000. On macOS it needs the open-source `tailscaled` variant, not the App Store app.
-5. **Add it to ChatGPT.** Turn on developer mode in ChatGPT's settings, then create a connector with that URL and no
-   authentication. ChatGPT asks you to confirm each `prepare_post` and `ready_to_post` call.
-6. **Or add it to claude.ai.** Settings, Connectors, Add custom connector, with the same URL.
-7. **Turn Funnel off** when you are not using it: `sudo tailscale funnel --https=443 off`.
 
 ## Security: what you are exposing
 
@@ -230,7 +171,7 @@ can only use images that are already in `READY_TO_POST_SOURCE` on that machine.
 - **Funnel is beta and rate-limited.** It is fine for a handful of photos, not for bulk transfers.
 - **Prefer the private options.** Claude Desktop and Claude Code need no Funnel at all. Turn Funnel on only while you
   use ChatGPT or claude.ai, or put an OAuth proxy in front of the server instead of the secret path.
-- **Keep the agent in the loop you want.** The skill and server instructions ask the agent to show you the package
+- **Approve uploads one at a time.** The skill and server instructions ask the agent to show you the package
   before calling `ready_to_post`. If your agent app lets you require confirmation for a tool, require it for
   `ready_to_post`.
 
@@ -266,7 +207,8 @@ have no edge longer than `max_edge`. `caption.txt` and `alt-text.txt` must match
 
 ## Tests
 
-Immich, Telegram and `hermes send` are faked; nothing touches the network.
+Before relying on it, follow the [test plan](docs/testing.md). The automated tests fake Immich, Telegram and
+`hermes send`; nothing touches the network.
 
 ```sh
 python -m pip install -e ".[dev,mcp]"

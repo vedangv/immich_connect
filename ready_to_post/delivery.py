@@ -75,7 +75,7 @@ class TelegramBot:
     def _scrub(self, text: str) -> str:
         return text.replace(self._token, "[token]") if self._token else text
 
-    def _call(self, method: str, fields: dict, file_field: str | None = None, path: Path | None = None) -> None:
+    def _call(self, method: str, fields: dict, file_field: str | None = None, path: Path | None = None) -> dict:
         body, ctype = _multipart({k: str(v) for k, v in fields.items()}, file_field, path)
         url = f"{self._api}/bot{self._token}/{method}"
         try:
@@ -89,10 +89,16 @@ class TelegramBot:
         if status >= 300 or not answer.get("ok"):
             reason = self._scrub(str(answer.get("description") or ""))[:200]
             raise DeliveryError(f"Telegram {method} answered {status}" + (f": {reason}" if reason else ""))
+        return answer
 
     def send_media(self, path: Path, as_document: bool = False) -> None:
         method, field = ("sendDocument", "document") if as_document else ("sendPhoto", "photo")
         self._call(method, {"chat_id": self.chat_id}, field, Path(path))
+
+    def bot_name(self) -> str:
+        """The bot's @username (getMe), to check the token without sending anything."""
+        result = self._call("getMe", {}).get("result") or {}
+        return str(result.get("username") or "")
 
     def send_text(self, text: str) -> None:
         self._call("sendMessage", {"chat_id": self.chat_id, "text": text, "disable_web_page_preview": "true"})

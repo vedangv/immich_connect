@@ -10,9 +10,6 @@ EnvironmentFile=%h/.config/ready-to-post/env
 ExecStart=%h/.local/bin/ready-to-post-mcp --http --host 127.0.0.1 --port 8765
 Restart=on-failure
 NoNewPrivileges=true
-PrivateTmp=true
-ProtectSystem=strict
-ReadWritePaths=%h/.local/share/ready-to-post
 
 [Install]
 WantedBy=default.target
