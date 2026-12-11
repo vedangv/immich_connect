@@ -1,0 +1,18 @@
+# systemd user unit: ~/.config/systemd/user/ready-to-post-mcp.service
+#   systemctl --user daemon-reload && systemctl --user enable --now ready-to-post-mcp
+#   loginctl enable-linger $USER    # keep it running when you are logged out
+[Unit]
+Description=Ready to Post MCP server (HTTP on 127.0.0.1:8765)
+After=network-online.target
+
+[Service]
+EnvironmentFile=%h/.config/ready-to-post/env
+ExecStart=%h/.local/bin/ready-to-post-mcp --http --host 127.0.0.1 --port 8765
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=%h/.local/share/ready-to-post
+
+[Install]
+WantedBy=default.target

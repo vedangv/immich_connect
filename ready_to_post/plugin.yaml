@@ -1,0 +1,8 @@
+name: ready_to_post
+version: 0.2.0
+description: File Instagram-ready posts in an Immich album and send them to the owner on Telegram
+author: vedangv
+provides_tools:
+  - ready_to_post
+  - prepare_post
+  - list_post_images

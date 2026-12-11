@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+.DS_Store
+
+# never commit real keys or local config
+*.key
+config.yaml
+.env
+*.token
+*.env
+!*.env.example
+build/
+dist/

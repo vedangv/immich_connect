@@ -1,0 +1,22 @@
+# Merge this into ~/.hermes/config.yaml. Replace every <placeholder>.
+plugins:
+  enabled: [ready_to_post]            # keep any plugins you already enable
+  entries:
+    ready_to_post:
+      # mcp_allowlist: [<approval-server>]   # only with an approval hook, see the README
+      settings:
+        immich_url: https://<your-immich-host>/api
+        immich_key_file: /home/<user>/.config/ready-to-post/immich.key   # mode 600, owned by the Hermes user
+        outbox_dir: /path/to/outbox
+        state_dir: /home/<user>/.hermes/plugin-data/ready_to_post
+        source_dir: /path/to/photos/to-post   # what list_post_images and prepare_post may read; empty turns them off
+        album_name: Ready to Post
+        delivery: hermes_send          # hermes_send | telegram_bot | reply | none
+        telegram_target: telegram      # telegram or telegram:<chat>
+        as_document: false
+        max_edge: 2160
+        resize_to: 1080                # needs Pillow; 0 turns resizing off
+        approval_check: "off"          # "required" or "off"; quote it, YAML reads a bare off as false
+        # approval_mcp_server: <server>   # setting both of these turns approval_check on
+        # approval_mcp_tool: <tool>
+        hermes_bin: hermes
